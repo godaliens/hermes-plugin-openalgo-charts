@@ -1,6 +1,6 @@
 name: openalgo-charts
 version: "1.3.0"
-description: "Grafico de candles nativo no Hermes Desktop sobre OpenAlgo Charts 2.7.0 (vendorizado, Apache-2.0): pagina /openalgo-charts com 5 feeds publicos (Binance, Hyperliquid, HL testnet, Aster, Aster testnet), EMA/RSI, alertas de preco do AlertController e chip na barra de informacoes que abre a UI web do OpenAlgo. Sem chave, sem backend, sem servico extra."
+description: "Native candle chart on Hermes Desktop over OpenAlgo Charts 2.7.0 (vendorized, Apache-2.0): /openalgo-charts page with 5 public feeds (Binance, Hyperliquid, HL testnet, Aster, Aster testnet), EMA/RSI, price alerts from AlertController and status-bar chip that opens the OpenAlgo web UI. No key, no backend, no extra service."
 author: godaliens
 kind: standalone
 requires_hermes: ">=0.21.5"

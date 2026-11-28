@@ -56,6 +56,17 @@ try {
     },
     os: { openExternal: async (u) => { out.steps.push('openExternal(' + u + ')'); return true; } },
     runAction: () => ({ ok: true }),
+    i18n: {
+      _bundles: {},
+      register(b) { Object.assign(this._bundles, b) },
+      t(key) {
+        const flat = (o) => Object.entries(o || {}).flatMap(([k, v]) => typeof v === 'object' ? flat(v).map(([k2, v2]) => [k + '.' + k2, v2]) : [[k, v]])
+        for (const bundle of Object.values(this._bundles)) {
+          for (const [k, v] of flat(bundle)) if (k === key) return v
+        }
+        return key
+      },
+    },
   };
   plugin.register(ctx);
   await new Promise((r) => setTimeout(r, 300));

@@ -44,20 +44,17 @@ registerBuiltinIndicators()
 const ID = 'openalgo-charts'
 const ROUTE = '/openalgo-charts'
 const VERSION = '1.3.0'
-const BLURB =
-  'Terminal de gráfico nativo (OpenAlgo Charts 2.7.0): candles e 112 indicadores, rail de ' +
-  'desenhos, alertas, painéis Data/Objects e 5 feeds públicos — Binance, Hyperliquid, ' +
-  'HL testnet, Aster, Aster testnet. Sem chave, sem CDN, sem serviço extra.'
+let BLURB = ''
 const STORAGE_BANNER = 'bannerHidden'
 const STORAGE_WEB = 'webUrl'
 const STORAGE_SOURCE = 'feedSource'
 const POLL_MS = 12_000
 
 const WEB_URLS = {
-  tailnet: 'http://100.117.110.100:5000',
+  none: '',
   local: 'http://127.0.0.1:5000',
 }
-const $webUrl = atom(WEB_URLS.tailnet)
+const $webUrl = atom(WEB_URLS.none)
 
 /** feeds: sufixo do símbolo e como o live chega */
 const SOURCES = [
@@ -371,7 +368,7 @@ function TerminalView(props) {
       children: [
         jsx('div', {
           style: { color: 'var(--ui-red, #e5484d)', fontWeight: 600, marginBottom: 6 },
-          children: 'Widget do gráfico não montou',
+          children: 'Chart widget failed to mount',
         }),
         jsx('pre', {
           style: { whiteSpace: 'pre-wrap', margin: 0, fontFamily: 'var(--ui-font-mono, monospace)' },
@@ -559,11 +556,15 @@ function OpenAlgoPage(props) {
 
 // ── chip na barra de informações ───────────────────────────────────────────
 function OpenAlgoChip(props) {
-  const { onOpen } = props
+  const { onOpen, hintOn, hintOff } = props
   const url = useValue($webUrl)
   const [state, setState] = useState('unknown')
 
   useEffect(() => {
+    if (!url) {
+      setState('unknown')
+      return
+    }
     let alive = true
     const ping = async () => {
       try {
@@ -590,7 +591,7 @@ function OpenAlgoChip(props) {
 
   return jsxs('button', {
     onClick: onOpen,
-    title: `Abrir ${url} no navegador`,
+    title: url ? hintOn : hintOff,
     style: {
       display: 'flex',
       alignItems: 'center',
@@ -617,32 +618,73 @@ export default {
   id: ID,
   name: 'OpenAlgo Charts',
   register(ctx) {
+    try {
+      ctx.i18n.register({
+        en: {
+          blurb: 'Native chart terminal (OpenAlgo Charts 2.7.0): candles and 112 indicators, drawing rail, Data/Objects panels and 5 public feeds - no key, no CDN, no extra service.',
+          error_open_failed: 'Failed to open the OpenAlgo web URL',
+          error_open_unavailable: 'openExternal unavailable on this host',
+          error_open_error: 'Failed to open the OpenAlgo web UI',
+          error_no_url: 'No OpenAlgo URL configured yet - use the command OpenAlgo: toggle URL',
+          chip_hint_on: 'Open OpenAlgo web UI in browser',
+          chip_hint_off: 'OpenAlgo URL not configured - use the command OpenAlgo: toggle URL',
+          status_ready: 'OpenAlgo ready',
+          url_cleared: 'OpenAlgo URL cleared',
+        },
+        pt: {
+          blurb: 'Terminal de gráfico nativo (OpenAlgo Charts 2.7.0): candles e 112 indicadores, rail de desenhos, painéis Data/Objects e 5 feeds públicos - sem chave, sem CDN, sem serviço extra.',
+          error_open_failed: 'Não consegui abrir a URL web do OpenAlgo',
+          error_open_unavailable: 'openExternal indisponível neste host',
+          error_open_error: 'Falha ao abrir a interface web do OpenAlgo',
+          error_no_url: 'Nenhuma URL do OpenAlgo configurada ainda - use o comando OpenAlgo: toggle URL',
+          chip_hint_on: 'Abrir a interface web do OpenAlgo no navegador',
+          chip_hint_off: 'URL do OpenAlgo não configurada - use o comando OpenAlgo: toggle URL',
+          status_ready: 'OpenAlgo pronto',
+          url_cleared: 'URL do OpenAlgo removida',
+        },
+      })
+    } catch (_) {}
+
+    const tr = (key, fallback) => {
+      try {
+        const v = ctx.i18n.t(key)
+        return v && v !== key ? v : fallback
+      } catch (_) {
+        return fallback
+      }
+    }
+    BLURB = tr('blurb', 'Native chart terminal (OpenAlgo Charts 2.7.0): candles and 112 indicators, drawing rail, Data/Objects panels and 5 public feeds - no key, no CDN, no extra service.')
+
     const openWeb = () => {
       const url = $webUrl.get()
+      if (!url) {
+        host.notify({ kind: 'error', message: tr('error_no_url', 'No OpenAlgo URL configured yet') })
+        return
+      }
       try {
         const res = ctx.os && ctx.os.openExternal ? ctx.os.openExternal(url) : null
         if (res && typeof res.then === 'function') {
           res.then((ok) => {
-            if (!ok) host.notify({ kind: 'error', message: `Não consegui abrir ${url}` })
+            if (!ok) host.notify({ kind: 'error', message: tr('error_open_failed', 'Failed to open the OpenAlgo web URL') })
           })
         } else if (!res) {
-          host.notify({ kind: 'error', message: 'openExternal indisponível neste host' })
+          host.notify({ kind: 'error', message: tr('error_open_unavailable', 'openExternal unavailable on this host') })
         }
-      } catch (err) {
-        host.notify({ kind: 'error', message: `Falha ao abrir: ${err.message || err}` })
+      } catch {
+        host.notify({ kind: 'error', message: tr('error_open_error', 'Failed to open the OpenAlgo web UI') })
       }
     }
 
     try {
       const saved = ctx.storage.get(STORAGE_WEB, null)
-      if (saved === WEB_URLS.local || saved === WEB_URLS.tailnet) $webUrl.set(saved)
+      if (typeof saved === 'string' && saved) $webUrl.set(saved)
     } catch (_) {}
 
     ctx.register({
       id: 'status',
       area: STATUSBAR_AREAS.right,
       order: 150,
-      render: () => jsx(OpenAlgoChip, { onOpen: openWeb }),
+      render: () => jsx(OpenAlgoChip, { onOpen: openWeb, hintOn: tr('chip_hint_on'), hintOff: tr('chip_hint_off') }),
     })
 
     ctx.registerMany([
@@ -662,7 +704,7 @@ export default {
         area: PALETTE_AREA,
         data: {
           id: 'openalgo-charts.open',
-          label: 'OpenAlgo Charts: abrir terminal de gráfico',
+          label: 'OpenAlgo Charts: open chart terminal',
           keywords: ['openalgo', 'chart', 'grafico', 'candles', 'binance', 'hyperliquid', 'aster'],
           run: () => host.navigate(ROUTE),
         },
@@ -672,7 +714,7 @@ export default {
         area: PALETTE_AREA,
         data: {
           id: 'openalgo-charts.web',
-          label: 'OpenAlgo: abrir UI web no navegador',
+          label: 'OpenAlgo: open web UI',
           keywords: ['openalgo', 'abrir', 'navegador', 'browser', 'web', 'plataforma'],
           run: openWeb,
         },
@@ -682,15 +724,15 @@ export default {
         area: PALETTE_AREA,
         data: {
           id: 'openalgo-charts.url',
-          label: 'OpenAlgo: alternar URL (tailnet / local)',
-          keywords: ['openalgo', 'url', 'tailnet', 'local', 'endereco'],
+          label: 'OpenAlgo: toggle URL (loopback / off)',
+          keywords: ['openalgo', 'url', 'local', 'loopback', 'endereco'],
           run: () => {
-            const next = $webUrl.get() === WEB_URLS.local ? WEB_URLS.tailnet : WEB_URLS.local
+            const next = $webUrl.get() ? WEB_URLS.none : WEB_URLS.local
             $webUrl.set(next)
             try {
               ctx.storage.set(STORAGE_WEB, next)
             } catch (_) {}
-            host.notify({ kind: 'success', message: `OpenAlgo: ${next}` })
+            host.notify({ kind: 'success', message: next ? tr('status_ready', 'OpenAlgo ready') : tr('url_cleared', 'OpenAlgo URL cleared') })
           },
         },
       },

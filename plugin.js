@@ -28462,16 +28462,16 @@ fa2();
 var ID = "openalgo-charts";
 var ROUTE = "/openalgo-charts";
 var VERSION = "1.3.0";
-var BLURB = "Terminal de gr\xE1fico nativo (OpenAlgo Charts 2.7.0): candles e 112 indicadores, rail de desenhos, alertas, pain\xE9is Data/Objects e 5 feeds p\xFAblicos \u2014 Binance, Hyperliquid, HL testnet, Aster, Aster testnet. Sem chave, sem CDN, sem servi\xE7o extra.";
+var BLURB = "";
 var STORAGE_BANNER = "bannerHidden";
 var STORAGE_WEB = "webUrl";
 var STORAGE_SOURCE = "feedSource";
 var POLL_MS = 12e3;
 var WEB_URLS = {
-  tailnet: "http://100.117.110.100:5000",
+  none: "",
   local: "http://127.0.0.1:5000"
 };
-var $webUrl = atom(WEB_URLS.tailnet);
+var $webUrl = atom(WEB_URLS.none);
 var SOURCES = [
   { id: "binance", label: "Binance", suffix: "USDT", live: "ws", exchange: "BINANCE" },
   { id: "hyperliquid", label: "Hyperliquid", suffix: "", live: "poll", exchange: "HYPERLIQUID" },
@@ -28733,7 +28733,7 @@ function TerminalView(props) {
       children: [
         jsx("div", {
           style: { color: "var(--ui-red, #e5484d)", fontWeight: 600, marginBottom: 6 },
-          children: "Widget do gr\xE1fico n\xE3o montou"
+          children: "Chart widget failed to mount"
         }),
         jsx("pre", {
           style: { whiteSpace: "pre-wrap", margin: 0, fontFamily: "var(--ui-font-mono, monospace)" },
@@ -28911,10 +28911,14 @@ function OpenAlgoPage(props) {
   });
 }
 function OpenAlgoChip(props) {
-  const { onOpen } = props;
+  const { onOpen, hintOn, hintOff } = props;
   const url = useValue($webUrl);
   const [state, setState] = useState("unknown");
   useEffect(() => {
+    if (!url) {
+      setState("unknown");
+      return;
+    }
     let alive = true;
     const ping = async () => {
       try {
@@ -28934,7 +28938,7 @@ function OpenAlgoChip(props) {
   const color = state === "up" ? "var(--ui-green, #3fb950)" : state === "down" ? "var(--ui-red, #e5484d)" : "var(--ui-text-quaternary)";
   return jsxs("button", {
     onClick: onOpen,
-    title: `Abrir ${url} no navegador`,
+    title: url ? hintOn : hintOff,
     style: {
       display: "flex",
       alignItems: "center",
@@ -28959,31 +28963,71 @@ var plugin_default = {
   id: ID,
   name: "OpenAlgo Charts",
   register(ctx) {
+    try {
+      ctx.i18n.register({
+        en: {
+          blurb: "Native chart terminal (OpenAlgo Charts 2.7.0): candles and 112 indicators, drawing rail, Data/Objects panels and 5 public feeds - no key, no CDN, no extra service.",
+          error_open_failed: "Failed to open the OpenAlgo web URL",
+          error_open_unavailable: "openExternal unavailable on this host",
+          error_open_error: "Failed to open the OpenAlgo web UI",
+          error_no_url: "No OpenAlgo URL configured yet - use the command OpenAlgo: toggle URL",
+          chip_hint_on: "Open OpenAlgo web UI in browser",
+          chip_hint_off: "OpenAlgo URL not configured - use the command OpenAlgo: toggle URL",
+          status_ready: "OpenAlgo ready",
+          url_cleared: "OpenAlgo URL cleared"
+        },
+        pt: {
+          blurb: "Terminal de gr\xE1fico nativo (OpenAlgo Charts 2.7.0): candles e 112 indicadores, rail de desenhos, pain\xE9is Data/Objects e 5 feeds p\xFAblicos - sem chave, sem CDN, sem servi\xE7o extra.",
+          error_open_failed: "N\xE3o consegui abrir a URL web do OpenAlgo",
+          error_open_unavailable: "openExternal indispon\xEDvel neste host",
+          error_open_error: "Falha ao abrir a interface web do OpenAlgo",
+          error_no_url: "Nenhuma URL do OpenAlgo configurada ainda - use o comando OpenAlgo: toggle URL",
+          chip_hint_on: "Abrir a interface web do OpenAlgo no navegador",
+          chip_hint_off: "URL do OpenAlgo n\xE3o configurada - use o comando OpenAlgo: toggle URL",
+          status_ready: "OpenAlgo pronto",
+          url_cleared: "URL do OpenAlgo removida"
+        }
+      });
+    } catch (_6) {
+    }
+    const tr5 = (key, fallback) => {
+      try {
+        const v7 = ctx.i18n.t(key);
+        return v7 && v7 !== key ? v7 : fallback;
+      } catch (_6) {
+        return fallback;
+      }
+    };
+    BLURB = tr5("blurb", "Native chart terminal (OpenAlgo Charts 2.7.0): candles and 112 indicators, drawing rail, Data/Objects panels and 5 public feeds - no key, no CDN, no extra service.");
     const openWeb = () => {
       const url = $webUrl.get();
+      if (!url) {
+        host.notify({ kind: "error", message: tr5("error_no_url", "No OpenAlgo URL configured yet") });
+        return;
+      }
       try {
         const res = ctx.os && ctx.os.openExternal ? ctx.os.openExternal(url) : null;
         if (res && typeof res.then === "function") {
           res.then((ok) => {
-            if (!ok) host.notify({ kind: "error", message: `N\xE3o consegui abrir ${url}` });
+            if (!ok) host.notify({ kind: "error", message: tr5("error_open_failed", "Failed to open the OpenAlgo web URL") });
           });
         } else if (!res) {
-          host.notify({ kind: "error", message: "openExternal indispon\xEDvel neste host" });
+          host.notify({ kind: "error", message: tr5("error_open_unavailable", "openExternal unavailable on this host") });
         }
-      } catch (err) {
-        host.notify({ kind: "error", message: `Falha ao abrir: ${err.message || err}` });
+      } catch {
+        host.notify({ kind: "error", message: tr5("error_open_error", "Failed to open the OpenAlgo web UI") });
       }
     };
     try {
       const saved = ctx.storage.get(STORAGE_WEB, null);
-      if (saved === WEB_URLS.local || saved === WEB_URLS.tailnet) $webUrl.set(saved);
+      if (typeof saved === "string" && saved) $webUrl.set(saved);
     } catch (_6) {
     }
     ctx.register({
       id: "status",
       area: STATUSBAR_AREAS.right,
       order: 150,
-      render: () => jsx(OpenAlgoChip, { onOpen: openWeb })
+      render: () => jsx(OpenAlgoChip, { onOpen: openWeb, hintOn: tr5("chip_hint_on"), hintOff: tr5("chip_hint_off") })
     });
     ctx.registerMany([
       {
@@ -29002,7 +29046,7 @@ var plugin_default = {
         area: PALETTE_AREA,
         data: {
           id: "openalgo-charts.open",
-          label: "OpenAlgo Charts: abrir terminal de gr\xE1fico",
+          label: "OpenAlgo Charts: open chart terminal",
           keywords: ["openalgo", "chart", "grafico", "candles", "binance", "hyperliquid", "aster"],
           run: () => host.navigate(ROUTE)
         }
@@ -29012,7 +29056,7 @@ var plugin_default = {
         area: PALETTE_AREA,
         data: {
           id: "openalgo-charts.web",
-          label: "OpenAlgo: abrir UI web no navegador",
+          label: "OpenAlgo: open web UI",
           keywords: ["openalgo", "abrir", "navegador", "browser", "web", "plataforma"],
           run: openWeb
         }
@@ -29022,16 +29066,16 @@ var plugin_default = {
         area: PALETTE_AREA,
         data: {
           id: "openalgo-charts.url",
-          label: "OpenAlgo: alternar URL (tailnet / local)",
-          keywords: ["openalgo", "url", "tailnet", "local", "endereco"],
+          label: "OpenAlgo: toggle URL (loopback / off)",
+          keywords: ["openalgo", "url", "local", "loopback", "endereco"],
           run: () => {
-            const next = $webUrl.get() === WEB_URLS.local ? WEB_URLS.tailnet : WEB_URLS.local;
+            const next = $webUrl.get() ? WEB_URLS.none : WEB_URLS.local;
             $webUrl.set(next);
             try {
               ctx.storage.set(STORAGE_WEB, next);
             } catch (_6) {
             }
-            host.notify({ kind: "success", message: `OpenAlgo: ${next}` });
+            host.notify({ kind: "success", message: next ? tr5("status_ready", "OpenAlgo ready") : tr5("url_cleared", "OpenAlgo URL cleared") });
           }
         }
       }
